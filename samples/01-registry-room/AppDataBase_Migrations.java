@@ -45,7 +45,7 @@ public abstract class AppDataBase extends RoomDatabase {
 }
 
 // ===================== Migrations.java =====================
-// A hand-written Room migration (schema 11 -> 12). SQLite can't change constraints in place, so the
+// A hand-written Room migration (schema 11 -> 12). Written but not yet registered in the shipped builds. SQLite can't change constraints in place, so the
 // migration normalises dates, removes rows with broken foreign keys, rebuilds the AidTarget table
 // in a temporary table, copies the data across, swaps the tables, and recreates the exact indexes
 // that the @Entity definitions expect. Comments translated to English.

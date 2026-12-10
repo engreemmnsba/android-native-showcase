@@ -11,8 +11,8 @@
 | | Family & aid registry | Network-card distribution app (first version of Shabakti) |
 |---|---|---|
 | **What it does** | Registers households and their members, plans aid distributions, tracks who received aid and who paid fees, sends bulk SMS | Manages distributors, card batches, payments, card stock, field tasks and staff roles for one network owner |
-| **Data** | Local Room (SQLite) database on the device | Cloud Firestore |
-| **Key Android parts** | Room (entities, views, DAOs, migrations), WorkManager, LiveData, Apache POI | Firebase Auth, Firestore, FCM, MVVM (repositories + ViewModels), Navigation |
+| **Data** | All records in a local Room (SQLite) database on the device; Firebase only for the licence check | Cloud Firestore |
+| **Key Android parts** | Room (entities, views, DAOs, a written migration), WorkManager, LiveData, Apache POI | Firebase Auth, Firestore, FCM, MVVM (repositories + ViewModels), Navigation |
 | **SDK** | minSdk 26 · targetSdk 35 · Java 17 | minSdk 24 · targetSdk 36 · Java 11 |
 | **Status** | Used in two versions: one for a school used as a shelter, one for a displacement camp | Used by one client, then rebuilt in Flutter as [Shabakti](https://github.com/engreemmnsba/shabakti-showcase) |
 
@@ -24,14 +24,17 @@
 
 A shelter or camp team has to know who lives there, what each household needs, and who already got which aid. On paper or in loose spreadsheets this goes wrong fast: the same family is counted twice, people are missed in a distribution, and nobody can quickly answer "which households have a member over 60 with a chronic condition?". Internet is not reliable, so the tool has to work on a phone without a connection.
 
+All household and aid data lives in a local Room database on the device. The app uses Firebase (anonymous sign-in + Firestore) only to check its licence on activation.
+
 ### What the app does
 
 - **Households and members.** Each household has a head and members. Household details include housing, work and accommodation status, and special needs (health conditions, disabilities, injuries) stored as coded types.
 - **Search and filters.** One screen filters households by household fields and by member fields (gender, relation, age range, special-needs codes, notes) at the same time.
 - **Aid distributions.** Staff define aid types (with or without a fee), then tick each household as received and/or paid for a given distribution day. The app shows who has not received it yet and the total of unpaid fees.
-- **Excel.** Exports aid records and full backups to `.xlsx`. Imports contact lists from Excel for SMS, finds the phone column on its own, normalises Arabic-Indic digits, removes duplicates and reports the rows it rejected.
+- **Excel import.** Imports households and members from `.xlsx`. It detects the layout (one row per household, or one row per person), checks ID numbers and birth dates, skips duplicate IDs (a replace policy also exists in code), saves everything in one Room transaction, and can save the rejected rows with their reasons as an Excel error report. A separate import reads contact lists for SMS: it finds the phone column on its own, normalises Arabic-Indic digits, and removes duplicates.
+- **Excel export.** Households (one row per household or per person) and aid records.
 - **Bulk SMS.** Sends a message to a list of numbers from the phone's own SIM, with progress and a file of the numbers that failed.
-- **Backups.** A background job writes the whole database to a dated Excel file and keeps the last 7.
+- **Backups.** A daily automatic backup writes the whole database to a dated Excel file and keeps the last 7.
 
 ### Architecture
 
@@ -40,11 +43,13 @@ flowchart LR
   UI[Activities / Fragments] --> VM[ViewModels + LiveData]
   VM --> DAO[Room DAOs]
   DAO --> DB[("Room / SQLite<br/>11 tables · 2 views")]
-  WM[WorkManager] --> BW[BackupWorker] --> DB
+  WM[WorkManager] --> BW["BackupWorker<br/>every 24 h"] --> DB
   BW --> X[("Downloads/<br/>backup_yyyy_MM_dd.xlsx")]
   WM --> SW[SmsWorker] --> SIM[SmsManager]
   SW --> CSV[("failed numbers CSV")]
-  XL[Excel import<br/>Apache POI] --> SW
+  XI[Excel import<br/>households + people] --> DAO
+  XL[Excel contacts<br/>Apache POI] --> SW
+  ACT[Activation] -. licence check only .-> FB[(Firebase)]
 ```
 
 ### Engineering highlights
@@ -54,10 +59,10 @@ flowchart LR
 - **Decision:** 11 Room entities (households, people, aid types, aid records, and special-needs types linked to people through join tables) and 2 database views. The `PersonWithAge` view computes age in SQL. The main filter is one DAO query with optional parameters (`:param IS NULL OR ...`) and `EXISTS` sub-queries over members and their special-needs codes, returned as `LiveData`.
 - **Result:** The list updates on its own when data changes, and every filter combination runs as a single SQL query on the device.
 
-#### 2. Schema changes that keep existing records
+#### 2. A migration written to keep existing records
 - **Problem:** The database changed many times (it is at schema version 13) while it already held real records on devices in the field.
-- **Decision:** Hand-written Room migrations. The 11 → 12 migration normalises date strings, deletes rows with broken foreign keys, rebuilds a table in a temporary copy with cascading foreign keys, swaps it in, and recreates the exact indexes that Room expects.
-- **Result:** The migration moves existing records into the new structure (new constraints, new unique indexes) instead of dropping them.
+- **Decision:** A hand-written Room migration. The 11 → 12 migration normalises date strings, deletes rows with broken foreign keys, rebuilds a table in a temporary copy with cascading foreign keys, swaps it in, and recreates the exact indexes that Room expects.
+- **Result:** The migration moves existing records into the new structure (new constraints, new unique indexes) instead of dropping them. To be clear, it is not switched on yet in the shipped builds: they still use Room's destructive fallback, and the daily Excel backup is the safety net. Registering this migration is the next step.
 
 #### 3. Safe "mark as received / paid"
 - **Problem:** A household might have no aid record yet for a distribution day. Two separate writes (create, then update) could leave half-done data.
@@ -66,7 +71,7 @@ flowchart LR
 
 #### 4. Long jobs that survive the screen
 - **Problem:** Sending hundreds of SMS or exporting the whole database takes time. If the user leaves the screen, the work must not stop halfway without telling anyone.
-- **Decision:** Both run as WorkManager workers. `SmsWorker` runs in the foreground with a progress notification, checks the `SEND_SMS` permission first, splits long messages into parts, waits between messages, stops cleanly if cancelled, and saves failed numbers to a CSV in Downloads (MediaStore on Android 10+). `BackupWorker` writes the Excel backup, deletes all but the last 7, and notifies the result.
+- **Decision:** Both run as WorkManager workers. The backup is a unique `PeriodicWorkRequest` every 24 hours. `SmsWorker` runs in the foreground with a progress notification, checks the `SEND_SMS` permission first, splits long messages into parts, waits between messages, stops cleanly if cancelled, and saves failed numbers to a CSV in Downloads (MediaStore on Android 10+). `BackupWorker` writes the Excel backup, deletes all but the last 7, and notifies the result.
 - **Result:** Staff can start a send or a backup and keep working. They always get a final count, and a file of what to retry.
 
 ---
@@ -131,7 +136,7 @@ This single-client app was the base for **Shabakti**, which I rebuilt in Flutter
 
 ## Tech stack
 
-**Registry app:** Java 17 (with core library desugaring) · Android SDK (minSdk 26, targetSdk 35) · Room 2.6.1 · WorkManager 2.9.0 · Lifecycle LiveData / ViewModel 2.6.2 · Apache POI 5.2.2 · RecyclerView, Material, Flexbox, ViewBinding
+**Registry app:** Java 17 (with core library desugaring) · Android SDK (minSdk 26, targetSdk 35) · Room 2.6.1 · WorkManager 2.9.0 · Firebase Auth + Firestore (licence check only) · Lifecycle LiveData / ViewModel 2.6.2 · Apache POI 5.2.2 · RecyclerView, Material, Flexbox, ViewBinding
 
 **Card distribution app:** Java 11 · Android SDK (minSdk 24, targetSdk 36) · Firebase Auth · Cloud Firestore · Firestore Security Rules · Firebase Cloud Messaging · Credential Manager + Google ID · Navigation component · Lottie · Material, ViewBinding
 
@@ -141,9 +146,9 @@ Each file in [`samples/`](samples) is taken from the real projects and trimmed t
 
 | File | Shows |
 |---|---|
-| [`01-registry-room/AppDataBase_Migrations.java`](samples/01-registry-room/AppDataBase_Migrations.java) | Room database (11 entities, 2 views) and a table-rebuilding migration |
+| [`01-registry-room/AppDataBase_Migrations.java`](samples/01-registry-room/AppDataBase_Migrations.java) | Room database (11 entities, 2 views) and a table-rebuilding migration (written, not yet switched on) |
 | [`01-registry-room/AidDistributionDao.java`](samples/01-registry-room/AidDistributionDao.java) | Aggregates, `NOT EXISTS` queries and `@Transaction` "ensure row, then mark" |
-| [`02-registry-workers/BackupWorker.java`](samples/02-registry-workers/BackupWorker.java) | WorkManager backup to Excel, keeping the last 7 |
+| [`02-registry-workers/BackupWorker.java`](samples/02-registry-workers/BackupWorker.java) | Daily WorkManager backup to Excel, keeping the last 7 |
 | [`02-registry-workers/SmsWorker.java`](samples/02-registry-workers/SmsWorker.java) | Foreground bulk-SMS worker with progress, cancel and a failed-numbers file |
 | [`03-cards-firebase/AppPermissions.java`](samples/03-cards-firebase/AppPermissions.java) | The permission catalog used by roles and rules |
 | [`03-cards-firebase/BaseRepository.java`](samples/03-cards-firebase/BaseRepository.java) | Base repository and the audit logger |

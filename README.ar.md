@@ -11,8 +11,8 @@
 | | سجل العائلات والمساعدات | تطبيق توزيع بطاقات الشبكات (النسخة الأولى من شبكتي) |
 |---|---|---|
 | **شو بيعمل** | تسجيل العائلات وأفرادها، تجهيز توزيعات المساعدات، متابعة مين استلم ومين دفع الرسوم، وإرسال رسائل SMS جماعية | إدارة الموزعين ودفعات البطاقات والتسديدات ومخزون البطاقات والمهام الميدانية وصلاحيات الموظفين لصاحب شبكة واحد |
-| **البيانات** | قاعدة بيانات Room (SQLite) محلية على الجهاز | Cloud Firestore |
-| **أهم مكونات أندرويد** | Room (جداول، Views، DAOs، Migrations)، WorkManager، LiveData، Apache POI | Firebase Auth، Firestore، FCM، MVVM (Repositories + ViewModels)، Navigation |
+| **البيانات** | كل السجلات بقاعدة Room (SQLite) محلية على الجهاز؛ Firebase بس لفحص الترخيص | Cloud Firestore |
+| **أهم مكونات أندرويد** | Room (جداول، Views، DAOs، Migration مكتوب)، WorkManager، LiveData، Apache POI | Firebase Auth، Firestore، FCM، MVVM (Repositories + ViewModels)، Navigation |
 | **SDK** | minSdk 26 · targetSdk 35 · Java 17 | minSdk 24 · targetSdk 36 · Java 11 |
 | **الحالة** | انستخدم بنسختين: وحدة لمدرسة صارت مركز إيواء، ووحدة لمخيم نزوح | استخدمه عميل واحد، وبعدين أعدت بناءه بـ Flutter باسم [شبكتي](https://github.com/engreemmnsba/shabakti-showcase) |
 
@@ -24,14 +24,17 @@
 
 فريق مركز الإيواء أو المخيم لازم يعرف مين ساكن عنده، وشو احتياجات كل عائلة، ومين أخذ أي مساعدة. على الورق أو بملفات Excel متفرقة الغلط بيصير بسرعة: نفس العائلة بتنحسب مرتين، وناس بتنتسى بالتوزيع، وما حدا بيقدر يجاوب بسرعة على سؤال مثل "أي عائلات فيها فرد فوق الـ 60 وعنده مرض مزمن؟". والإنترنت مش مضمون، فالأداة لازم تشتغل على الموبايل بدون اتصال.
 
+كل بيانات العائلات والمساعدات محفوظة بقاعدة Room محلية على الجهاز. التطبيق بيستخدم Firebase (دخول مجهول + Firestore) بس لفحص الترخيص وقت التفعيل.
+
 ### شو بيعمل التطبيق
 
 - **العائلات والأفراد:** لكل عائلة رب أسرة وأفراد. بيانات العائلة بتشمل السكن والعمل والإقامة، والاحتياجات الخاصة (أمراض، إعاقات، إصابات) محفوظة كأنواع مرمّزة.
 - **البحث والفلترة:** شاشة وحدة بتفلتر العائلات حسب بيانات العائلة وبيانات الأفراد بنفس الوقت (الجنس، صلة القرابة، العمر، رموز الاحتياجات الخاصة، الملاحظات).
 - **توزيع المساعدات:** الموظف بيعرّف أنواع المساعدات (برسوم أو بدون)، وبعدين بيعلّم كل عائلة إنها استلمت و/أو دفعت بيوم التوزيع. التطبيق بيعرض مين لسا ما استلم، ومجموع الرسوم غير المدفوعة.
-- **Excel:** تصدير سجلات المساعدات والنسخ الاحتياطية الكاملة لملفات `.xlsx`. واستيراد قوائم أرقام من Excel للرسائل: بيلاقي عمود الهاتف لحاله، وبيحوّل الأرقام العربية الهندية لأرقام عادية، وبيشيل المكرر، وبيعطي تقرير بالصفوف المرفوضة.
+- **استيراد Excel:** استيراد العائلات والأفراد من `.xlsx`. بيعرف شكل الملف لحاله (صف لكل عائلة أو صف لكل شخص)، وبيفحص أرقام الهوية وتواريخ الميلاد، وبيتخطى الهويات المكررة (وفي بالكود خيار استبدال كمان)، وبيحفظ كل إشي بـ transaction وحدة بـ Room، وبيقدر يحفظ الصفوف المرفوضة مع سببها بملف أخطاء Excel. وفي استيراد ثاني لقوائم الأرقام للرسائل: بيلاقي عمود الهاتف لحاله، وبيحوّل الأرقام العربية الهندية لأرقام عادية، وبيشيل المكرر.
+- **تصدير Excel:** العائلات (صف لكل عائلة أو لكل شخص) وسجلات المساعدات.
 - **رسائل SMS جماعية:** إرسال رسالة لقائمة أرقام من شريحة الموبايل نفسه، مع شريط تقدم وملف بالأرقام اللي فشل الإرسال إلها.
-- **نسخ احتياطي:** مهمة بالخلفية بتكتب كل قاعدة البيانات بملف Excel مؤرخ، وبتحتفظ بآخر 7 نسخ.
+- **نسخ احتياطي:** نسخة تلقائية كل يوم بتكتب كل قاعدة البيانات بملف Excel مؤرخ، وبتحتفظ بآخر 7 نسخ.
 
 ### البنية
 
@@ -40,11 +43,13 @@ flowchart LR
   UI[Activities / Fragments] --> VM[ViewModels + LiveData]
   VM --> DAO[Room DAOs]
   DAO --> DB[("Room / SQLite<br/>11 tables · 2 views")]
-  WM[WorkManager] --> BW[BackupWorker] --> DB
+  WM[WorkManager] --> BW["BackupWorker<br/>every 24 h"] --> DB
   BW --> X[("Downloads/<br/>backup_yyyy_MM_dd.xlsx")]
   WM --> SW[SmsWorker] --> SIM[SmsManager]
   SW --> CSV[("failed numbers CSV")]
-  XL[Excel import<br/>Apache POI] --> SW
+  XI[Excel import<br/>households + people] --> DAO
+  XL[Excel contacts<br/>Apache POI] --> SW
+  ACT[Activation] -. licence check only .-> FB[(Firebase)]
 ```
 
 ### أبرز القرارات الهندسية
@@ -54,10 +59,10 @@ flowchart LR
 - **القرار:** 11 جدول Room (العائلات، الأشخاص، أنواع المساعدات، سجلات التوزيع، وأنواع الاحتياجات الخاصة مربوطة بالأشخاص عن طريق جداول ربط) و2 Views. الـ View اسمه `PersonWithAge` بيحسب العمر بـ SQL. والفلتر الرئيسي استعلام DAO واحد بمعاملات اختيارية (`:param IS NULL OR ...`) واستعلامات `EXISTS` على الأفراد ورموز احتياجاتهم، وبيرجع `LiveData`.
 - **النتيجة:** القائمة بتتحدث لحالها لما تتغير البيانات، وكل تركيبة فلاتر بتنفذ كاستعلام SQL واحد على الجهاز.
 
-#### 2. تغيير بنية القاعدة مع الحفاظ على السجلات الموجودة
+#### 2. Migration مكتوب عشان يحافظ على السجلات الموجودة
 - **المشكلة:** القاعدة تغيّرت كثير (وصلت للإصدار 13)، وكان فيها سجلات حقيقية على أجهزة شغالة بالميدان.
-- **القرار:** Migrations مكتوبة يدويًا. الـ Migration من 11 لـ 12 بيوحّد صيغة التواريخ، وبيحذف الصفوف اللي مفاتيحها الخارجية مكسورة، وبيعيد بناء جدول بنسخة مؤقتة مع مفاتيح خارجية بـ cascade، وبيبدّل الجدولين، وبيرجع ينشئ نفس الفهارس اللي Room بيتوقعها بالضبط.
-- **النتيجة:** الـ Migration بينقل السجلات الموجودة للبنية الجديدة (قيود جديدة وفهارس فريدة جديدة) بدل ما يمسحها.
+- **القرار:** Migration مكتوب يدويًا. الـ Migration من 11 لـ 12 بيوحّد صيغة التواريخ، وبيحذف الصفوف اللي مفاتيحها الخارجية مكسورة، وبيعيد بناء جدول بنسخة مؤقتة مع مفاتيح خارجية بـ cascade، وبيبدّل الجدولين، وبيرجع ينشئ نفس الفهارس اللي Room بيتوقعها بالضبط.
+- **النتيجة:** الـ Migration بينقل السجلات الموجودة للبنية الجديدة (قيود جديدة وفهارس فريدة جديدة) بدل ما يمسحها. وبصراحة: لسا مش مفعّل بالنسخ المسلّمة، لأنها لسا بتستخدم الـ destructive fallback تبع Room، والنسخة الاحتياطية اليومية بـ Excel هي شبكة الأمان. تفعيل هالـ Migration هو الخطوة الجاية.
 
 #### 3. "استلم / دفع" بطريقة آمنة
 - **المشكلة:** ممكن العائلة ما يكون إلها سجل لسا بيوم التوزيع. وكتابتين منفصلتين (إنشاء ثم تعديل) ممكن يتركوا بيانات ناقصة.
@@ -66,7 +71,7 @@ flowchart LR
 
 #### 4. مهام طويلة ما بتوقف لما تسكّر الشاشة
 - **المشكلة:** إرسال مئات الرسائل أو تصدير كل القاعدة بياخد وقت. إذا المستخدم طلع من الشاشة، الشغل ما لازم يوقف بالنص بدون ما حدا يعرف.
-- **القرار:** الاثنين شغالين كـ Workers بـ WorkManager. الـ `SmsWorker` بيشتغل بالواجهة (foreground) مع إشعار فيه التقدم، وبيتأكد من إذن `SEND_SMS` أول، وبيقسم الرسائل الطويلة لأجزاء، وبيستنى بين كل رسالة والثانية، وبيوقف بشكل نظيف إذا انلغى، وبيحفظ الأرقام الفاشلة بملف CSV بالتنزيلات (MediaStore على أندرويد 10 وأحدث). والـ `BackupWorker` بيكتب النسخة الاحتياطية بـ Excel، وبيحذف كل النسخ إلا آخر 7، وبيبعث إشعار بالنتيجة.
+- **القرار:** الاثنين شغالين كـ Workers بـ WorkManager. والنسخ الاحتياطي `PeriodicWorkRequest` فريد كل 24 ساعة. الـ `SmsWorker` بيشتغل بالواجهة (foreground) مع إشعار فيه التقدم، وبيتأكد من إذن `SEND_SMS` أول، وبيقسم الرسائل الطويلة لأجزاء، وبيستنى بين كل رسالة والثانية، وبيوقف بشكل نظيف إذا انلغى، وبيحفظ الأرقام الفاشلة بملف CSV بالتنزيلات (MediaStore على أندرويد 10 وأحدث). والـ `BackupWorker` بيكتب النسخة الاحتياطية بـ Excel، وبيحذف كل النسخ إلا آخر 7، وبيبعث إشعار بالنتيجة.
 - **النتيجة:** الموظف بيقدر يبدأ الإرسال أو النسخ ويكمل شغله. ودايمًا بيوصله عدد نهائي، وملف بالأرقام اللي لازم يعيد المحاولة إلها.
 
 ---
@@ -131,7 +136,7 @@ flowchart LR
 
 ## التقنيات
 
-**تطبيق السجل:** Java 17 (مع core library desugaring) · Android SDK (minSdk 26، targetSdk 35) · Room 2.6.1 · WorkManager 2.9.0 · Lifecycle LiveData / ViewModel 2.6.2 · Apache POI 5.2.2 · RecyclerView، Material، Flexbox، ViewBinding
+**تطبيق السجل:** Java 17 (مع core library desugaring) · Android SDK (minSdk 26، targetSdk 35) · Room 2.6.1 · WorkManager 2.9.0 · Firebase Auth + Firestore (لفحص الترخيص بس) · Lifecycle LiveData / ViewModel 2.6.2 · Apache POI 5.2.2 · RecyclerView، Material، Flexbox، ViewBinding
 
 **تطبيق توزيع البطاقات:** Java 11 · Android SDK (minSdk 24، targetSdk 36) · Firebase Auth · Cloud Firestore · Firestore Security Rules · Firebase Cloud Messaging · Credential Manager + Google ID · Navigation component · Lottie · Material، ViewBinding
 
@@ -141,9 +146,9 @@ flowchart LR
 
 | الملف | شو بيوضح |
 |---|---|
-| [`01-registry-room/AppDataBase_Migrations.java`](samples/01-registry-room/AppDataBase_Migrations.java) | قاعدة Room (11 جدول، 2 Views) وMigration بيعيد بناء جدول |
+| [`01-registry-room/AppDataBase_Migrations.java`](samples/01-registry-room/AppDataBase_Migrations.java) | قاعدة Room (11 جدول، 2 Views) وMigration بيعيد بناء جدول (مكتوب، لسا مش مفعّل) |
 | [`01-registry-room/AidDistributionDao.java`](samples/01-registry-room/AidDistributionDao.java) | مجاميع، واستعلامات `NOT EXISTS`، و`@Transaction` "أنشئ الصف وبعدين علّمه" |
-| [`02-registry-workers/BackupWorker.java`](samples/02-registry-workers/BackupWorker.java) | نسخ احتياطي بـ WorkManager لملف Excel مع الاحتفاظ بآخر 7 |
+| [`02-registry-workers/BackupWorker.java`](samples/02-registry-workers/BackupWorker.java) | نسخ احتياطي يومي بـ WorkManager لملف Excel مع الاحتفاظ بآخر 7 |
 | [`02-registry-workers/SmsWorker.java`](samples/02-registry-workers/SmsWorker.java) | إرسال SMS جماعي بالواجهة مع تقدم وإلغاء وملف للأرقام الفاشلة |
 | [`03-cards-firebase/AppPermissions.java`](samples/03-cards-firebase/AppPermissions.java) | قائمة الصلاحيات اللي بتستخدمها الأدوار والقواعد |
 | [`03-cards-firebase/BaseRepository.java`](samples/03-cards-firebase/BaseRepository.java) | الـ Repository الأساسي وسجل النشاط |
