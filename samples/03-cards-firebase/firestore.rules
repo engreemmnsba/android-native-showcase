@@ -1,0 +1,134 @@
+// Sample from the first version of Shabakti, a network-card distribution app (native Android, Java)
+// by Reem Mansour. Excerpt of firestore.rules (the full file covers about 30 collections).
+// Every check reads the signed-in user's document, then that user's role document, and looks for the
+// permission key there (the same keys as AppPermissions.java). Updates are limited to specific fields
+// where a role should only change part of a document. The activity log is append-only.
+// Comments translated to English.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return signedIn()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+        : null;
+    }
+
+    function roleDoc() {
+      let u = userDoc();
+      return (u != null && u.roleId != null)
+        ? get(/databases/$(database)/documents/roles/$(u.roleId)).data
+        : null;
+    }
+
+    function rolePerms() {
+      let r = roleDoc();
+      return (r != null && r.permissions != null) ? r.permissions : [];
+    }
+
+    function hasPerm(p) {
+      let perms = rolePerms();
+      return signedIn() && (
+        (perms is list && perms.hasAny([p])) ||
+        (perms is map && (p in perms))
+      );
+    }
+
+    function myAreaId() {
+      let u = userDoc();
+      return (u != null && u.areaId != null && u.areaId != "") ? u.areaId : null;
+    }
+
+    // Area with "auto-confirm payments" turned on
+    function areaAutoConfirm(areaId) {
+      return areaId is string && areaId != ""
+        && get(/databases/$(database)/documents/areas/$(areaId)).data
+             .get("autoConfirmPayments", false) == true;
+    }
+
+    // ================= users =================
+    match /users/{uid} {
+      allow read: if signedIn() && (
+        request.auth.uid == uid ||
+        hasPerm("USERS_VIEW") ||
+        hasPerm("CARD_STOCK_ADD")
+      );
+      allow create: if hasPerm("USERS_ADD");
+
+      // Stock managers may touch only the card counters on a user, nothing else
+      allow update: if hasPerm("USERS_EDIT")
+        || (
+          (hasPerm("CARD_STOCK_ADD") || hasPerm("CARD_STOCK_DELETE"))
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(["cardsTotalSum", "cardsRemainingSum", "updatedAt"])
+        );
+      allow delete: if hasPerm("USERS_DELETE");
+
+      // Each user stores only their own device's FCM token
+      match /fcm_tokens/{tokenId} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // ================= roles =================
+    match /roles/{id} {
+      allow read: if signedIn();
+      allow create: if hasPerm("ROLES_ADD");
+      allow update: if hasPerm("ROLES_EDIT");
+      allow delete: if hasPerm("ROLES_DELETE");
+    }
+
+    // ================= activity_logs (append-only) =================
+    match /activity_logs/{id} {
+      allow create: if signedIn();
+      allow read: if hasPerm("LOGS_VIEW");
+      allow delete: if hasPerm("LOGS_DELETE");
+      allow update: if false;
+    }
+
+    // ================= card_batches =================
+    match /card_batches/{id} {
+
+      function canReadConfirmedBatchesInMyArea() {
+        return hasPerm("CARD_BATCH_VIEW_AREA")
+          && myAreaId() != null
+          && resource.data.areaId == myAreaId()
+          && resource.data.deleted == false
+          && resource.data.adminConfirm == "confirmed";
+      }
+
+      allow read: if signedIn() && (
+        hasPerm("CARD_BATCH_VIEW")
+        || resource.data.addedByUserId == request.auth.uid
+        || canReadConfirmedBatchesInMyArea()
+      );
+
+      // A batch can be created as "confirmed" only in an auto-confirm area or by someone who can confirm
+      allow create: if signedIn() && hasPerm("CARD_BATCH_ADD")
+        && (request.resource.data.get("adminConfirm", "pending") != "confirmed"
+            || hasPerm("CARD_BATCH_CONFIRM")
+            || areaAutoConfirm(request.resource.data.areaId));
+
+      // Confirmers may change only the confirmation fields
+      allow update: if signedIn() && (
+        hasPerm("CARD_BATCH_EDIT")
+        || hasPerm("CARD_BATCH_DELETE")
+        || hasPerm("CARD_BATCH_PAY")
+        || (
+          hasPerm("CARD_BATCH_CONFIRM")
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(["adminConfirm", "updatedAt", "confirmedPaidAmount", "status"])
+        )
+      );
+
+      allow delete: if signedIn() && hasPerm("CARD_BATCH_DELETE");
+    }
+
+    // ... areas, sections, discounts, distributors, tasks, payments, expenses, user_stocks,
+    //     summaries, stock requests, notifications, settings and more omitted
+  }
+}
