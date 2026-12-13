@@ -1,6 +1,6 @@
 # تطبيقات أندرويد أصلية (Java)
 
-**تطبيقان أندرويد أصليان بنيتهما بلغة Java قبل ما أنتقل إلى Flutter: سجل للعائلات والمساعدات يشتغل بدون إنترنت، والنسخة الأولى من تطبيق لتوزيع بطاقات الشبكات.**
+**تطبيقان أندرويد أصليان بنيتهما بلغة Java قبل ما أنتقل إلى Flutter: سجل للعائلات والمساعدات يشتغل بدون إنترنت، والنسخة الأولى من شبكة نور (Nour Network)، تطبيق لتوزيع بطاقات الشبكات لعميل.**
 
 > English: [README.md](README.md)
 
@@ -8,13 +8,13 @@
 
 ## نظرة سريعة
 
-| | سجل العائلات والمساعدات | تطبيق توزيع بطاقات الشبكات (النسخة الأولى من شبكتي) |
+| | سجل العائلات والمساعدات | شبكة نور، توزيع البطاقات (النسخة الأولى) |
 |---|---|---|
 | **شو بيعمل** | تسجيل العائلات وأفرادها، تجهيز توزيعات المساعدات، متابعة مين استلم ومين دفع الرسوم، وإرسال رسائل SMS جماعية | إدارة الموزعين ودفعات البطاقات والتسديدات ومخزون البطاقات والمهام الميدانية وصلاحيات الموظفين لصاحب شبكة واحد |
 | **البيانات** | كل السجلات بقاعدة Room (SQLite) محلية على الجهاز؛ Firebase بس لفحص الترخيص | Cloud Firestore |
 | **أهم مكونات أندرويد** | Room (جداول، Views، DAOs، Migration مكتوب)، WorkManager، LiveData، Apache POI | Firebase Auth، Firestore، FCM، MVVM (Repositories + ViewModels)، Navigation |
 | **SDK** | minSdk 26 · targetSdk 35 · Java 17 | minSdk 24 · targetSdk 36 · Java 11 |
-| **الحالة** | انستخدم بنسختين: وحدة لمدرسة صارت مركز إيواء، ووحدة لمخيم نزوح | استخدمه عميل واحد، وبعدين أعدت بناءه بـ Flutter باسم [شبكتي](https://github.com/engreemmnsba/shabakti-showcase) |
+| **الحالة** | انستخدم بنسختين: وحدة لمدرسة صارت مركز إيواء، ووحدة لمخيم نزوح | استخدمه عميل واحد، وبعدين أعدت بناءه بـ Flutter، وهالنسخة صارت [شبكتي](https://github.com/engreemmnsba/shabakti-showcase) |
 
 ---
 
@@ -76,7 +76,7 @@ flowchart LR
 
 ---
 
-## 2. تطبيق توزيع بطاقات الشبكات (النسخة الأولى من شبكتي)
+## 2. شبكة نور: تطبيق توزيع البطاقات (النسخة الأولى)
 
 ### المشكلة
 
@@ -130,7 +130,7 @@ flowchart LR
 
 ### شو صار بعدين
 
-هالتطبيق اللي كان لعميل واحد صار الأساس لـ **شبكتي**، اللي أعدت بناءه بـ Flutter كمنتج SaaS متعدد المستأجرين، مع عزل كامل بين الشبكات، ونظام صلاحيات أكبر، وCloud Functions، ومساعد ذكي. شوف [shabakti-showcase](https://github.com/engreemmnsba/shabakti-showcase).
+بعدين أعدت بناء شبكة نور بـ Flutter (النسخة الموجودة هلأ على [Google Play](https://play.google.com/store/apps/details?id=dev.rovira.mynour))، وهالنسخة صارت **شبكتي**، منتج SaaS متعدد المستأجرين، مع عزل كامل بين الشبكات، ونظام صلاحيات أكبر، وCloud Functions، ومساعد ذكي. شوف [shabakti-showcase](https://github.com/engreemmnsba/shabakti-showcase).
 
 ---
 
@@ -160,3 +160,5 @@ flowchart LR
 بنيت التطبيقين لحالي: المتطلبات، ونموذج البيانات، وكود أندرويد، وقواعد أمان Firestore، والتسليم.
 
 **ريم منصور**، مهندسة برمجيات Full-Stack
+
+[rovira.dev](https://rovira.dev) · [GitHub](https://github.com/engreemmnsba) · [LinkedIn](https://www.linkedin.com/in/reem-mansour-a76938247) · reem.mns.ba@gmail.com
