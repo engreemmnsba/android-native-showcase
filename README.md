@@ -1,6 +1,6 @@
 # Native Android (Java) Apps
 
-**Two native Android apps I built in Java before moving to Flutter: an offline family and aid registry, and the first version of a network-card distribution app.**
+**Two native Android apps I built in Java before moving to Flutter: an offline family and aid registry, and the first version of Nour Network, a network-card distribution app for a client.**
 
 > العربية: [README.ar.md](README.ar.md)
 
@@ -8,13 +8,13 @@
 
 ## At a glance
 
-| | Family & aid registry | Network-card distribution app (first version of Shabakti) |
+| | Family & aid registry | Nour Network, card distribution (first version) |
 |---|---|---|
 | **What it does** | Registers households and their members, plans aid distributions, tracks who received aid and who paid fees, sends bulk SMS | Manages distributors, card batches, payments, card stock, field tasks and staff roles for one network owner |
 | **Data** | All records in a local Room (SQLite) database on the device; Firebase only for the licence check | Cloud Firestore |
 | **Key Android parts** | Room (entities, views, DAOs, a written migration), WorkManager, LiveData, Apache POI | Firebase Auth, Firestore, FCM, MVVM (repositories + ViewModels), Navigation |
 | **SDK** | minSdk 26 · targetSdk 35 · Java 17 | minSdk 24 · targetSdk 36 · Java 11 |
-| **Status** | Used in two versions: one for a school used as a shelter, one for a displacement camp | Used by one client, then rebuilt in Flutter as [Shabakti](https://github.com/engreemmnsba/shabakti-showcase) |
+| **Status** | Used in two versions: one for a school used as a shelter, one for a displacement camp | Used by one client, then rebuilt in Flutter; that rebuild became [Shabakti](https://github.com/engreemmnsba/shabakti-showcase) |
 
 ---
 
@@ -76,7 +76,7 @@ flowchart LR
 
 ---
 
-## 2. Network-card distribution app (first version of Shabakti)
+## 2. Nour Network: card distribution app (first version)
 
 ### The problem
 
@@ -130,7 +130,7 @@ flowchart LR
 
 ### What came next
 
-This single-client app was the base for **Shabakti**, which I rebuilt in Flutter as a multi-tenant SaaS product with tenant isolation, a larger permission model, Cloud Functions and an AI assistant. See [shabakti-showcase](https://github.com/engreemmnsba/shabakti-showcase).
+I later rebuilt Nour Network in Flutter (the version now on [Google Play](https://play.google.com/store/apps/details?id=dev.rovira.mynour)), and that rebuild became **Shabakti**, a multi-tenant SaaS product with tenant isolation, a larger permission model, Cloud Functions and an AI assistant. See [shabakti-showcase](https://github.com/engreemmnsba/shabakti-showcase).
 
 ---
 
@@ -160,3 +160,5 @@ Each file in [`samples/`](samples) is taken from the real projects and trimmed t
 I built both apps on my own: requirements, data model, Android code, Firestore security rules, and delivery.
 
 **Reem Mansour**, Full-Stack Software Engineer
+
+[rovira.dev](https://rovira.dev) · [GitHub](https://github.com/engreemmnsba) · [LinkedIn](https://www.linkedin.com/in/reem-mansour-a76938247) · reem.mns.ba@gmail.com
